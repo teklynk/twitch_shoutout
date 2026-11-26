@@ -285,6 +285,14 @@
                     <input type="text" id="customTitle" class="form-control shadow" value=""
                         placeholder="Go check out {channel} {url}" size="50">
                 </div>
+                <div class="form-group mb-2">
+                    <label for="positionText">Title Position</label>
+                    <select class="form-control shadow" id="positionText">
+                        <option value="top" selected>Top</option>
+                        <option value="middle">Middle</option>
+                        <option value="bottom">Bottom</option>
+                    </select>
+                </div>
             </div>
         </div>
         <div class="form-check mb-2">
@@ -299,6 +307,15 @@
             <textarea class="form-control shadow" id="detailsText" rows="4" placeholder="{title}
 While streaming {game}
 Clipped by {creator_name} {created_at}"></textarea>
+            <div class="form-group mt-2 mb-2">
+                <label for="positionDetailsText">Details Panel Position</label>
+                <select class="form-control shadow" id="positionDetailsText">
+                    <option value="top-left">Top-Left</option>
+                    <option value="top-right">Top-Right</option>
+                    <option value="bottom-left" selected>Bottom-Left</option>
+                    <option value="bottom-right">Bottom-Right</option>
+                </select>
+            </div>
         </div>
         <div class="form-check">
             <input class="form-check-input shadow" type="checkbox" value="" id="showMsg">
@@ -493,6 +510,8 @@ Clipped by {creator_name} {created_at}"></textarea>
             document.getElementById("mainAccount").value = localStorage.getItem("TwitchSOMainAccount");
             document.getElementById("customMsg").value = localStorage.getItem("TwitchSOCustomMsg");
             document.getElementById("customTitle").value = localStorage.getItem("TwitchSOCustomTitle");
+            document.getElementById("positionText").value = localStorage.getItem("TwitchSOCustomTitlePosition") || "top";
+            document.getElementById("positionDetailsText").value = localStorage.getItem("TwitchSODetailsTextPosition") || "bottom-left";
             document.getElementById("ref").value = localStorage.getItem("TwitchSORef");
 
             if (localStorage.getItem("TwitchSOCommand")) {
@@ -568,10 +587,10 @@ Clipped by {creator_name} {created_at}"></textarea>
                 let isChecked = (localStorage.getItem("TwitchClipsProfileBadge") === 'true');
                 document.getElementById("profileBadge").checked = isChecked;
             }
-
-            if (document.getElementById("showText").checked) {
-                document.getElementById("customTitle_block").classList.toggle('hide');
-            }
+            document.getElementById("customTitle_block").classList.toggle(
+                'hide',
+                !document.getElementById("showText").checked
+            );
 
             // show custom details input
             if (document.getElementById("showDetails").checked) {
@@ -613,6 +632,8 @@ Clipped by {creator_name} {created_at}"></textarea>
             localStorage.setItem("TwitchSORef", document.getElementById("ref").value.trim());
             localStorage.setItem("TwitchSOCustomMsg", document.getElementById("customMsg").value.trim());
             localStorage.setItem("TwitchSOCustomTitle", document.getElementById("customTitle").value.trim());
+            localStorage.setItem("TwitchSOCustomTitlePosition", document.getElementById("positionText").value);
+            localStorage.setItem("TwitchSODetailsTextPosition", document.getElementById("positionDetailsText").value);
             localStorage.setItem("TwitchSOCommand", document.getElementById("command").value.trim());
             localStorage.setItem("TwitchSOThemeOption", document.getElementById("themeOption").value);
             localStorage.setItem("TwitchSOQuality", document.getElementById("quality").value);
@@ -642,8 +663,8 @@ Clipped by {creator_name} {created_at}"></textarea>
             document.getElementById("access_token").classList.toggle('hide');
         }, false);
 
-        document.getElementById("showText").addEventListener("click", function (e) {
-            document.getElementById("customTitle_block").classList.toggle('hide');
+        document.getElementById("showText").addEventListener("change", function () {
+            document.getElementById("customTitle_block").classList.toggle('hide', !this.checked);
         }, false);
 
         document.getElementById("showDetails").addEventListener("click", function (e) {
@@ -682,6 +703,8 @@ Clipped by {creator_name} {created_at}"></textarea>
             let showText = document.getElementById("showText").checked;
             let showDetails = document.getElementById("showDetails").checked;
             let detailsText = document.getElementById("detailsText").value.trim();
+            let positionText = document.getElementById("positionText").value;
+            let detailsTextPosition = document.getElementById("positionDetailsText").value;
             let timeOut = document.getElementById("timeOut").value.trim();
             let command = document.getElementById("command").value.trim();
             let dateRange = document.getElementById("dateRange").value.trim();
@@ -740,7 +763,7 @@ Clipped by {creator_name} {created_at}"></textarea>
             //build overlay url
             if (mainAccount && validationError == false) {
                 let srcURL = window.location.protocol + "//" + window.location.host + window.location.pathname;
-                let fullUrl = srcURL + "shoutout.html?channel=" + mainAccount.toLowerCase() + "&showClip=" + showClip + "&showMsg=" + encodeURIComponent(showMsg) + "&showText=" + showText + "&showImage=" + showImage + "&raided=" + raided + "&raidCount=" + raidCount + "&delay=" + delay + "&modsOnly=" + modsOnly + "&vipsOnly=" + vipsOnly + "&timeOut=" + timeOut + "&command=" + command + "&customMsg=" + encodeURIComponent(customMsg) + "&customTitle=" + encodeURIComponent(customTitle) + "&showDetails=" + showDetails + "&detailsText=" + encodeURIComponent(detailsText) + "&dateRange=" + dateRange + "&themeOption=" + themeOption + "&preferFeatured=" + preferFeatured + "&progressBar=" + progressBar + "&profileBadge=" + profileBadge + "&videoSize=" + videoSize + "&cache=" + cache + "&quality=" + quality + "&ref=" + btoa(ref);
+                let fullUrl = srcURL + "shoutout.html?channel=" + mainAccount.toLowerCase() + "&showClip=" + showClip + "&showMsg=" + encodeURIComponent(showMsg) + "&showText=" + showText + "&showImage=" + showImage + "&raided=" + raided + "&raidCount=" + raidCount + "&delay=" + delay + "&modsOnly=" + modsOnly + "&vipsOnly=" + vipsOnly + "&timeOut=" + timeOut + "&command=" + command + "&customMsg=" + encodeURIComponent(customMsg) + "&customTitle=" + encodeURIComponent(customTitle) + "&customTextPosition=" + encodeURIComponent(positionText) + "&showDetails=" + showDetails + "&detailsText=" + encodeURIComponent(detailsText) + "&positionDetailsText=" + encodeURIComponent(detailsTextPosition) + "&dateRange=" + dateRange + "&themeOption=" + themeOption + "&preferFeatured=" + preferFeatured + "&progressBar=" + progressBar + "&profileBadge=" + profileBadge + "&videoSize=" + videoSize + "&cache=" + cache + "&quality=" + quality + "&ref=" + btoa(ref);
                 fullUrl = fullUrl.replace("index.htmlshoutout.html", "shoutout.html");
                 document.getElementById("overlaylink").classList.remove("hide");
                 document.getElementById("overlaylink").innerHTML = "<p>Add this link as a browser source in OBS.<br>" +

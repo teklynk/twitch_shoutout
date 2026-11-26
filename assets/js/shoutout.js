@@ -106,6 +106,10 @@ $(document).ready(async function () {
 
     let customTitle = (urlParams.get('customTitle') || '').trim();
 
+    let positionText = (urlParams.get('customTextPosition') || 'top').trim();
+
+    let detailsTextPosition = (urlParams.get('positionDetailsText') || 'bottom-left').trim();
+
     let dateRange = (urlParams.get('dateRange') || '').trim();
 
     let raided = (urlParams.get('raided') || '').trim();
@@ -753,11 +757,26 @@ $(document).ready(async function () {
                                     } else {
                                         titleText = "<div id='text-container' class='hide'><span class='title-text'>Go check out " + clipInfo.data[indexClip].broadcaster_name + "</span></div>"
                                     }
+
                                 } else {
                                     titleText = '';
                                 }
 
                                 $(titleText).appendTo("#container");
+                                if (showText === 'true' && parseInt(themeOption, 10) !== 3) {
+                                    const textContainer = document.getElementById("text-container");
+                                    if (positionText === 'bottom') {
+                                        if (themeOption === '1') {
+                                            textContainer.style.setProperty('top', '49vw', 'important');
+                                        } else {
+                                            textContainer.style.setProperty('top', '42vw', 'important');
+                                            textContainer.style.setProperty('left', '0', 'important');
+                                        }
+                                    } else if (positionText === 'middle') {
+                                        textContainer.style.setProperty('top', '22vw', 'important');
+                                        textContainer.style.setProperty('left', '0', 'important');
+                                    }
+                                }
 
                                 setTimeout(() => {
                                     $("#text-container").removeClass("hide");
@@ -853,6 +872,35 @@ $(document).ready(async function () {
                                         }
 
                                         $("<div id='details-container'>" + dText + "</div>").appendTo('#container');
+                                        if (parseInt(themeOption, 10) !== 3) {
+                                            const detailsContainer = document.getElementById("details-container");
+                                            if (detailsTextPosition === 'top-right' || detailsTextPosition === 'bottom-right') {
+                                                detailsContainer.style.setProperty('--slide-offset', '2000px');
+                                            }
+
+                                            if (detailsTextPosition === 'top-left') {
+                                                detailsContainer.style.setProperty('top', '2vw', 'important');
+                                                detailsContainer.style.setProperty('left', '0vw', 'important');
+                                                detailsContainer.style.setProperty('right', 'auto', 'important');
+                                            } else if (detailsTextPosition === 'top-right') {
+                                                detailsContainer.style.setProperty('top', '2vw', 'important');
+                                                detailsContainer.style.setProperty('left', 'auto', 'important');
+                                                detailsContainer.style.setProperty(
+                                                    'right',
+                                                    parseInt(themeOption, 10) === 0 || parseInt(themeOption, 10) === 2 ? '0vw' : '1vw',
+                                                    'important'
+                                                );
+                                            } else if (detailsTextPosition === 'bottom-right') {
+                                                detailsContainer.style.setProperty('top', 'auto', 'important');
+                                                detailsContainer.style.setProperty('bottom', '5vw', 'important');
+                                                detailsContainer.style.setProperty('left', 'auto', 'important');
+                                                detailsContainer.style.setProperty(
+                                                    'right',
+                                                    parseInt(themeOption, 10) === 0 || parseInt(themeOption, 10) === 2 ? '0vw' : '1vw',
+                                                    'important'
+                                                );
+                                            }
+                                        }
 
                                     } else {
                                         clipDetailsText = "<div id='details-container' class='hide'><span class='details-text'>Go check out " + clipInfo.data[indexClip].broadcaster_name + "</span></div>"
