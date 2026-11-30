@@ -469,7 +469,7 @@ $(document).ready(async function () {
     }
 
     // If Auth token is set, then connect to chat using oauth, else connect anonymously.
-    if (ref > '') {
+    if (channelName > '' && ref > '') {
         let accessToken;
         try {
             accessToken = atob(ref);
@@ -507,7 +507,7 @@ $(document).ready(async function () {
                 });
             });
         }
-    } else {
+    } else if (channelName > '') {
         client = new tmi.Client({
             options: {
                 debug: true,
