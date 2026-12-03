@@ -37,7 +37,7 @@ $(document).ready(async function () {
         for (const server of servers) {
             try {
                 const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 3000);
+                const timeoutId = setTimeout(() => controller.abort(), 5000);
                 const response = await fetch(server, { method: 'HEAD', signal: controller.signal });
                 clearTimeout(timeoutId);
                 
@@ -238,7 +238,7 @@ $(document).ready(async function () {
         }
         try {
             const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 3000);
+            const timeoutId = setTimeout(() => controller.abort(), 5000);
             const response = await fetch(apiServer + "/getgame.php?id=" + game_id, { signal: controller.signal });
             clearTimeout(timeoutId);
 
@@ -273,7 +273,7 @@ $(document).ready(async function () {
             let urlU = apiServer + "/getuserinfo.php?channel=" + SOChannel;
             try {
                 const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 3000);
+                const timeoutId = setTimeout(() => controller.abort(), 5000);
                 const response = await fetch(urlU, { signal: controller.signal });
                 clearTimeout(timeoutId);
 
@@ -303,7 +303,7 @@ $(document).ready(async function () {
             let urlG = apiServer + "/getuserstatus.php?channel=" + SOChannel + "";
             try {
                 const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 3000);
+                const timeoutId = setTimeout(() => controller.abort(), 5000);
                 const response = await fetch(urlG, { signal: controller.signal });
                 clearTimeout(timeoutId);
 
@@ -351,7 +351,7 @@ $(document).ready(async function () {
                     
                     try {
                         const controller = new AbortController();
-                        const timeoutId = setTimeout(() => controller.abort(), 3000);
+                        const timeoutId = setTimeout(() => controller.abort(), 5000);
                         let response = await fetch(urlC, { signal: controller.signal });
                         clearTimeout(timeoutId);
 
@@ -421,7 +421,7 @@ $(document).ready(async function () {
         let urlV = apiServer + "/getuserclips.php?id=" + id + "&quality=" + quality;
         try {
             const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 3000);
+            const timeoutId = setTimeout(() => controller.abort(), 5000);
             const response = await fetch(urlV, { signal: controller.signal });
             clearTimeout(timeoutId);
 
@@ -786,7 +786,7 @@ $(document).ready(async function () {
                                 return false;
                             });
 
-                            console.log(`After filtering: ${filteredClips.length} clips found under ${maxDurationSeconds}s`);
+                            console.log(`After filtering: ${filteredClips.length} clips found under ${maxDurationSeconds}s out of ${clipInfo.data.length} total clips.`);
                             
                             // If no clips match duration, use all clips as fallback (any random clip)
                             if (filteredClips.length === 0) {
