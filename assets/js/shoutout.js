@@ -98,8 +98,6 @@ $(document).ready(async function () {
 
     let vipsOnly = urlParams.get('vipsOnly') || '';
 
-    let timeOut = urlParams.get('timeOut') || '';
-
     let command = (urlParams.get('command') || '').trim();
 
     let customMsg = (urlParams.get('customMsg') || '').trim();
@@ -151,10 +149,6 @@ $(document).ready(async function () {
 
     if (!command) {
         command = 'so'; // default
-    }
-
-    if (!timeOut) {
-        timeOut = 60; // default
     }
 
     if (!modsOnly) {
@@ -724,18 +718,8 @@ $(document).ready(async function () {
             $("<video id='clip' class='video fade' width='100%' height='100%' autoplay poster='" + clip_poster + "'><source src='" + clip_url + "' type='video/mp4'></video>").appendTo("#container");
             const videoElement = document.getElementById("clip");
 
-            let timer = 0;
-            const startTimer = setInterval(function () {
-                timer++;
-                if (timer >= parseInt(timeOut)) { // Use >= to be safe
-                    clearInterval(startTimer);
-                    cleanupAndNext();
-                }
-            }, 1000);
-
             // Remove video element after it has finished playing
             videoElement.onended = function (e) {
-                clearInterval(startTimer);
                 cleanupAndNext();
             };
 
@@ -1019,22 +1003,7 @@ $(document).ready(async function () {
                                     clipDetailsText = '';
                                 }
 
-                                let timer = 0;
-                                let startTimer;
-
-                                startTimer = setInterval(function () {
-                                    timer++;
-                                    console.log(timer);
-
-                                    if (timer >= parseInt(timeOut)) {
-                                        clearInterval(startTimer);
-                                        cleanupAndNext();
-                                    }
-
-                                }, 1000);
-
                                 videoElement.onended = function (e) {
-                                    clearInterval(startTimer);
                                     cleanupAndNext();
                                 };
 
@@ -1063,17 +1032,6 @@ $(document).ready(async function () {
 
                                         $(titleText + "<img id='profile' class='fade img-fluid' src='" + userImage + "'>").appendTo("#container");
 
-                                        let timer = 0;
-                                        let startTimer = setInterval(function () {
-                                            timer++;
-                                            console.log(timer);
-
-                                            if (timer >= 5) {
-                                                clearInterval(startTimer);
-                                                cleanupAndNext();
-                                            }
-
-                                        }, 1000);
                                     } else {
                                         cleanupAndNext();
                                     }
@@ -1098,17 +1056,6 @@ $(document).ready(async function () {
 
                         $(titleText + "<img id='profile' class='fade img-fluid' src='" + userImage + "'>").appendTo("#container");
 
-                        let timer = 0;
-                        let startTimer = setInterval(function () {
-                            timer++;
-                            console.log(timer);
-
-                            if (timer >= 5) {
-                                clearInterval(startTimer);
-                                cleanupAndNext();
-                            }
-
-                        }, 1000);
                 } else {
                     cleanupAndNext();
                 }

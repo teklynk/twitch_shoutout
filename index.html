@@ -268,9 +268,10 @@
             <small class="text-muted range-slider-value">Day(s)</small>
         </div>
         <div class="form-group range-slider">
-            <label for="timeOut">Max Duration Time (How long should the clip play?)</label>
-            <input type="range" max="60" min="10" step="10" class="form-control range-slider-range shadow" id="timeOut"
-                value="60" style="height: 0;">
+            <label for="clipDuration">Prefer clips that are less than x seconds long <small
+                    class="text-warning">* 0 Second(s) = OFF</small></label>
+            <input type="range" max="60" min="0" step="10" class="form-control range-slider-range shadow" id="clipDuration"
+                value="0" style="height: 0;">
             <small class="text-muted range-slider-value"></small>
             <small class="text-muted range-slider-value">Seconds</small>
         </div>
@@ -539,9 +540,9 @@ Clipped by {creator_name} {created_at}"></textarea>
                 let isChecked = (localStorage.getItem("TwitchCache") === 'true');
                 document.getElementById("cache").checked = isChecked;
             }
-            if (localStorage.getItem("TwitchSOTimeOut")) {
-                document.getElementById("timeOut").value = localStorage.getItem("TwitchSOTimeOut");
-                $('#timeOut').trigger('input');
+            if (localStorage.getItem("TwitchSOClipDuration")) {
+                document.getElementById("clipDuration").value = localStorage.getItem("TwitchSOClipDuration");
+                $('#clipDuration').trigger('input');
             }
             if (localStorage.getItem("TwitchSOShowClip")) {
                 document.getElementById("showClip").checked = (localStorage.getItem("TwitchSOShowClip") === "true");
@@ -650,7 +651,7 @@ Clipped by {creator_name} {created_at}"></textarea>
             localStorage.setItem("TwitchSODelay", document.getElementById("delay").value);
             localStorage.setItem("TwitchSODateRange", document.getElementById("dateRange").value);
             localStorage.setItem("TwitchCache", document.getElementById("cache").checked);
-            localStorage.setItem("TwitchSOTimeOut", document.getElementById("timeOut").value);
+            localStorage.setItem("TwitchSOClipDuration", document.getElementById("clipDuration").value);
             localStorage.setItem("TwitchSODetailsText", document.getElementById("detailsText").value);
             localStorage.setItem("TwitchClipsProgressBar", document.getElementById("progressBar").checked);
             localStorage.setItem("TwitchClipsProfileBadge", document.getElementById("profileBadge").checked);
@@ -705,7 +706,7 @@ Clipped by {creator_name} {created_at}"></textarea>
             let detailsText = document.getElementById("detailsText").value.trim();
             let positionText = document.getElementById("positionText").value;
             let detailsTextPosition = document.getElementById("positionDetailsText").value;
-            let timeOut = document.getElementById("timeOut").value.trim();
+            let clipDuration = document.getElementById("clipDuration").value.trim();
             let command = document.getElementById("command").value.trim();
             let dateRange = document.getElementById("dateRange").value.trim();
             let cache = document.getElementById("cache").checked;
@@ -763,7 +764,7 @@ Clipped by {creator_name} {created_at}"></textarea>
             //build overlay url
             if (mainAccount && validationError == false) {
                 let srcURL = window.location.protocol + "//" + window.location.host + window.location.pathname;
-                let fullUrl = srcURL + "shoutout.html?channel=" + mainAccount.toLowerCase() + "&showClip=" + showClip + "&showMsg=" + encodeURIComponent(showMsg) + "&showText=" + showText + "&showImage=" + showImage + "&raided=" + raided + "&raidCount=" + raidCount + "&delay=" + delay + "&modsOnly=" + modsOnly + "&vipsOnly=" + vipsOnly + "&timeOut=" + timeOut + "&command=" + command + "&customMsg=" + encodeURIComponent(customMsg) + "&customTitle=" + encodeURIComponent(customTitle) + "&customTextPosition=" + encodeURIComponent(positionText) + "&showDetails=" + showDetails + "&detailsText=" + encodeURIComponent(detailsText) + "&positionDetailsText=" + encodeURIComponent(detailsTextPosition) + "&dateRange=" + dateRange + "&themeOption=" + themeOption + "&preferFeatured=" + preferFeatured + "&progressBar=" + progressBar + "&profileBadge=" + profileBadge + "&videoSize=" + videoSize + "&cache=" + cache + "&quality=" + quality + "&ref=" + btoa(ref);
+                let fullUrl = srcURL + "shoutout.html?channel=" + mainAccount.toLowerCase() + "&showClip=" + showClip + "&showMsg=" + encodeURIComponent(showMsg) + "&showText=" + showText + "&showImage=" + showImage + "&raided=" + raided + "&raidCount=" + raidCount + "&delay=" + delay + "&modsOnly=" + modsOnly + "&vipsOnly=" + vipsOnly + "&clipDuration=" + clipDuration + "&command=" + command + "&customMsg=" + encodeURIComponent(customMsg) + "&customTitle=" + encodeURIComponent(customTitle) + "&customTextPosition=" + encodeURIComponent(positionText) + "&showDetails=" + showDetails + "&detailsText=" + encodeURIComponent(detailsText) + "&positionDetailsText=" + encodeURIComponent(detailsTextPosition) + "&dateRange=" + dateRange + "&themeOption=" + themeOption + "&preferFeatured=" + preferFeatured + "&progressBar=" + progressBar + "&profileBadge=" + profileBadge + "&videoSize=" + videoSize + "&cache=" + cache + "&quality=" + quality + "&ref=" + btoa(ref);
                 fullUrl = fullUrl.replace("index.htmlshoutout.html", "shoutout.html");
                 document.getElementById("overlaylink").classList.remove("hide");
                 document.getElementById("overlaylink").innerHTML = "<p>Add this link as a browser source in OBS.<br>" +
