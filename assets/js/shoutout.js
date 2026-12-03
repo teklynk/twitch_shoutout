@@ -129,6 +129,9 @@ $(document).ready(async function () {
     let cache = (urlParams.get('cache') || '').trim();
 
     let quality = (urlParams.get('quality') || '720').trim();
+    
+    // *** NEW: Clip Duration Filter Parameter ***
+    let clipDuration = (urlParams.get('clipDuration') || '').trim();
 
     let clip_Id = '';
 
@@ -188,6 +191,16 @@ $(document).ready(async function () {
 
     if (!profileBadge) {
         profileBadge = 'false'; // default
+    }
+
+    if (clipDuration && !isNaN(parseInt(clipDuration)) && parseInt(clipDuration) > 0) {
+        console.log(`Clip duration filter enabled: max ${parseInt(clipDuration)} seconds`);
+    } else if (clipDuration === "0") {
+        // Explicitly disable the feature - play any clip regardless of duration
+        console.log('clipDuration=0 detected. Duration filter Explicitly DISABLED.');
+    } else {
+        // Leave clipDuration empty/false when not set or invalid - this disables filtering
+        console.log('No valid clipDuration parameter. Filter will NOT be applied.');
     }
 
     if (channelName === '') {
@@ -772,19 +785,68 @@ $(document).ready(async function () {
                         indexClip = 0;
                         let errorCount = 0;
 
+                        // Create a working copy of clips to filter (will be used if filter is applied)
+                        let filteredClips = [...clipInfo.data];
+
+                        console.log(`Applying duration filter...`);
+
+                        // Only apply filtering when clipDuration is explicitly set AND > 0
+                        if (clipDuration && !isNaN(parseInt(clipDuration)) && parseInt(clipDuration) > 0) {
+                            let maxDurationSeconds = parseInt(clipDuration);
+                            
+                            filteredClips = filteredClips.filter((clip) => {
+                                // Only filter clips that have duration info and meet the criteria
+                                if (clip.duration !== undefined && typeof clip.duration === 'number') {
+                                    return clip.duration <= maxDurationSeconds;
+                                }
+                                return false;
+                            });
+
+                            console.log(`After filtering: ${filteredClips.length} clips found under ${maxDurationSeconds}s`);
+                            
+                            // If no clips match duration, use all clips as fallback (any random clip)
+                            if (filteredClips.length === 0) {
+                                console.log('No clips matching duration filter. Using any clip as fallback.');
+                                filteredClips = [...clipInfo.data];
+                            }
+                        } else {
+                            // No filter applied - use all original clips regardless of duration
+                            console.log('No duration filter applied (clipDuration not set or = 0). Using any clip.');
+                            filteredClips = [...clipInfo.data];
+                        }
+
+                        // Select a random clip from the list
+                        const finalClipsList = filteredClips;
+                        
+                        if (finalClipsList.length > 0) {
+                            // Shuffle and pick random clip from the available clips
+                            const shuffledClips = [...finalClipsList];
+                            for (let i = shuffledClips.length - 1; i > 0; i--) {
+                                const j = Math.floor(Math.random() * (i + 1));
+                                [shuffledClips[i], shuffledClips[j]] = [shuffledClips[j], shuffledClips[i]];
+                            }
+                            selectedClipIndex = 0; // Will use shuffled array directly below
+                        } else {
+                            console.log('No valid clips found for ' + getChannel);
+                            cleanupAndNext();
+                            return;
+                        }
+
                         const playClip = async function () {
 
-                            console.log(clipInfo.data[indexClip]);
-
-                            // If clips exist
-                            if (clipInfo.data[indexClip] && clipInfo.data[indexClip].clip_url) {
+                            // Use selected clip from filtered list
+                            let currentClipsList = finalClipsList.length > 0 ? finalClipsList : clipInfo.data;
+                            
+                            if (currentClipsList[indexClip] && currentClipsList[indexClip].clip_url) {
 
                                 console.log('Clips exist!');
 
-                                console.log('Clip URL: ' + clipInfo.data[indexClip].clip_url);
+                                console.log(currentClipsList[indexClip]);
 
-                                const clip_url = clipInfo.data[indexClip].clip_url;
-                                let clip_poster = clipInfo.data[indexClip].thumbnail_url;
+                                console.log('Clip URL: ' + currentClipsList[indexClip].clip_url);
+
+                                const clip_url = currentClipsList[indexClip].clip_url;
+                                let clip_poster = currentClipsList[indexClip].thumbnail_url;
 
                                 if (videoSize > '') {
                                     clip_poster = clip_poster.replace("1280x720", videoSize);
@@ -795,14 +857,14 @@ $(document).ready(async function () {
                                     if (customTitle) {
                                         let processedTitle = customTitle;
                                         if (processedTitle.includes("{channel}")) {
-                                            processedTitle = processedTitle.replace(/{channel}/g, clipInfo.data[indexClip].broadcaster_name);
+                                            processedTitle = processedTitle.replace(/{channel}/g, currentClipsList[indexClip].broadcaster_name);
                                         }
                                         if (processedTitle.includes("{url}")) {
-                                            processedTitle = processedTitle.replace(/{url}/g, "twitch.tv/" + clipInfo.data[indexClip].broadcaster_name.toLowerCase());
+                                            processedTitle = processedTitle.replace(/{url}/g, "twitch.tv/" + currentClipsList[indexClip].broadcaster_name.toLowerCase());
                                         }
                                         titleText = "<div id='text-container' class='hide'><span class='title-text'>" + decodeURIComponent(processedTitle) + "</span></div>"
                                     } else {
-                                        titleText = "<div id='text-container' class='hide'><span class='title-text'>Go check out " + clipInfo.data[indexClip].broadcaster_name + "</span></div>"
+                                        titleText = "<div id='text-container' class='hide'><span class='title-text'>Go check out " + currentClipsList[indexClip].broadcaster_name + "</span></div>"
                                     }
 
                                 } else {
@@ -885,16 +947,16 @@ $(document).ready(async function () {
                                         let processedDetails = detailsText;
 
                                         if (processedDetails.includes("{title}")) {
-                                            if (clipInfo.data[indexClip].title) {
-                                                processedDetails = processedDetails.replace(/{title}/g, clipInfo.data[indexClip].title);
+                                            if (currentClipsList[indexClip].title) {
+                                                processedDetails = processedDetails.replace(/{title}/g, currentClipsList[indexClip].title);
                                             } else {
                                                 processedDetails = processedDetails.replace(/{title}/g, "?");
                                             }
                                         }
 
                                         if (processedDetails.includes("{game}")) {
-                                            if (clipInfo.data[indexClip].game_id) {
-                                                const game = await game_title(clipInfo.data[indexClip].game_id);
+                                            if (currentClipsList[indexClip].game_id) {
+                                                const game = await game_title(currentClipsList[indexClip].game_id);
                                                 if (game && game.data && game.data[0]) {
                                                     processedDetails = processedDetails.replace(/{game}/g, game.data[0]['name']);
                                                 } else {
@@ -905,10 +967,10 @@ $(document).ready(async function () {
                                             }
                                         }
 
-                                        if (processedDetails.includes("{created_at}")) { processedDetails = processedDetails.replace(/{created_at}/g, moment(clipInfo.data[indexClip].created_at).format("MMMM D, YYYY")); }
-                                        if (processedDetails.includes("{creator_name}")) { processedDetails = processedDetails.replace(/{creator_name}/g, clipInfo.data[indexClip].creator_name); }
-                                        if (processedDetails.includes("{channel}")) { processedDetails = processedDetails.replace(/{channel}/g, clipInfo.data[indexClip].broadcaster_name); }
-                                        if (processedDetails.includes("{url}")) { processedDetails = processedDetails.replace(/{url}/g, "twitch.tv/" + clipInfo.data[indexClip].broadcaster_name.toLowerCase()); }
+                                        if (processedDetails.includes("{created_at}")) { processedDetails = processedDetails.replace(/{created_at}/g, moment(currentClipsList[indexClip].created_at).format("MMMM D, YYYY")); }
+                                        if (processedDetails.includes("{creator_name}")) { processedDetails = processedDetails.replace(/{creator_name}/g, currentClipsList[indexClip].creator_name); }
+                                        if (processedDetails.includes("{channel}")) { processedDetails = processedDetails.replace(/{channel}/g, currentClipsList[indexClip].broadcaster_name); }
+                                        if (processedDetails.includes("{url}")) { processedDetails = processedDetails.replace(/{url}/g, "twitch.tv/" + currentClipsList[indexClip].broadcaster_name.toLowerCase()); }
 
                                         let dText = "";
                                         const separateLines = processedDetails.split(/\r?\n|\r|\n/g);
@@ -950,7 +1012,7 @@ $(document).ready(async function () {
                                         }
 
                                     } else {
-                                        clipDetailsText = "<div id='details-container' class='hide'><span class='details-text'>Go check out " + clipInfo.data[indexClip].broadcaster_name + "</span></div>"
+                                        clipDetailsText = "<div id='details-container' class='hide'><span class='details-text'>Go check out " + currentClipsList[indexClip].broadcaster_name + "</span></div>"
                                     }
 
                                 } else {
