@@ -127,8 +127,7 @@ $(document).ready(async function () {
     let cache = (urlParams.get('cache') || '').trim();
 
     let quality = (urlParams.get('quality') || '720').trim();
-    
-    // *** NEW: Clip Duration Filter Parameter ***
+
     let clipDuration = (urlParams.get('clipDuration') || '').trim();
 
     let clip_Id = '';
@@ -187,18 +186,23 @@ $(document).ready(async function () {
         profileBadge = 'false'; // default
     }
 
+    if (channelName === '') {
+        alert('channel is not set in the URL');
+    }
+
+    let clip_duration; //used for api call to filter clips by duration
+
     if (clipDuration && !isNaN(parseInt(clipDuration)) && parseInt(clipDuration) > 0) {
         console.log(`Clip duration filter enabled: max ${parseInt(clipDuration)} seconds`);
+        clip_duration = parseInt(clipDuration);
     } else if (clipDuration === "0") {
         // Explicitly disable the feature - play any clip regardless of duration
         console.log('clipDuration=0 detected. Duration filter Explicitly DISABLED.');
+        clip_duration = '0';
     } else {
         // Leave clipDuration empty/false when not set or invalid - this disables filtering
         console.log('No valid clipDuration parameter. Filter will NOT be applied.');
-    }
-
-    if (channelName === '') {
-        alert('channel is not set in the URL');
+        clip_duration = '0';
     }
 
     if (!dateRange || dateRange === "0") {
@@ -344,9 +348,9 @@ $(document).ready(async function () {
 
                 while (attempts < maxAttempts) {
                     if (preferFeatured !== "false") {
-                        urlC = apiServer + "/getuserclips.php?channel=" + SOChannel + "&prefer_featured=true&limit=" + limit + "&shuffle=true&quality=" + quality + "&cache=" + cache + dateRange;
+                        urlC = apiServer + "/getuserclips.php?channel=" + SOChannel + "&prefer_featured=true&limit=" + limit + "&shuffle=true&quality=" + quality + "&cache=" + cache + dateRange + "&clip_duration=" + clip_duration;
                     } else {
-                        urlC = apiServer + "/getuserclips.php?channel=" + SOChannel + "&prefer_featured=false&limit=" + limit + "&shuffle=true&quality=" + quality + "&cache=" + cache + dateRange;
+                        urlC = apiServer + "/getuserclips.php?channel=" + SOChannel + "&prefer_featured=false&limit=" + limit + "&shuffle=true&quality=" + quality + "&cache=" + cache + dateRange + "&clip_duration=" + clip_duration;
                     }
                     
                     try {
@@ -359,15 +363,39 @@ $(document).ready(async function () {
                             throw new Error('Network response was not ok');
                         }
                         data = await response.json();
+
                         // If dateRange or preferFeatured is set but no clips are found. Try to pull any clip.
                         if (data.data && data.data.length === 0 && (dateRange > "" || preferFeatured !== "false")) {
                             console.log('No clips found matching dateRange or preferFeatured filter. PULL ANY Clip found from: ' + SOChannel);
-                            const fallbackController = new AbortController();
-                            const fallbackTimeoutId = setTimeout(() => fallbackController.abort(), 3000);
-                            const responseFallback = await fetch(apiServer + "/getuserclips.php?channel=" + SOChannel + "&limit=" + limit + "&shuffle=true&cache=" + cache, { signal: fallbackController.signal });
-                            clearTimeout(fallbackTimeoutId);
-                            if (responseFallback.ok) {
-                                data = await responseFallback.json();
+                            
+                            // Try to fetch clips without dateRange or preferFeatured filters but with clip_duration
+                            if (clip_duration > 0) {
+                                urlC = apiServer + "/getuserclips.php?channel=" + SOChannel + "&limit=" + limit + "&shuffle=true&quality=" + quality + "&cache=" + cache + "&clip_duration=" + clip_duration;
+                                const controller = new AbortController();
+                                const timeoutId = setTimeout(() => controller.abort(), 5000);
+                                let response = await fetch(urlC, { signal: controller.signal });
+                                clearTimeout(timeoutId);
+                                
+                                if (!response.ok) {
+                                    throw new Error('Network response was not ok');
+                                }
+                                data = await response.json();
+                            }
+
+                            // Try to fetch clips with clip_duration=0 if still no clips found - returns all clips regardless of duration
+                            if (data.data && data.data.length === 0 || clip_duration === 0) {
+                                // Last resort fallback with clip_duration=0
+                                urlC = apiServer + "/getuserclips.php?channel=" + SOChannel + "&limit=" + limit + "&shuffle=true&quality=" + quality + "&cache=" + cache + "&clip_duration=0";
+                                
+                                const controller = new AbortController();
+                                const timeoutId = setTimeout(() => controller.abort(), 5000);
+                                let response = await fetch(urlC, { signal: controller.signal });
+                                clearTimeout(timeoutId);
+                                
+                                if (!response.ok) {
+                                    throw new Error('Network response was not ok');
+                                }
+                                data = await response.json();
                             }
                         }
                         try {
@@ -766,283 +794,247 @@ $(document).ready(async function () {
 
                     const clipInfo = await getClips(getChannel);
 
-                        indexClip = 0;
-                        let errorCount = 0;
+                    indexClip = 0;
+                    let errorCount = 0;
 
-                        // Create a working copy of clips to filter (will be used if filter is applied)
-                        let filteredClips = [...clipInfo.data];
+                    const playClip = async function () {
 
-                        console.log(`Applying duration filter...`);
+                        console.log(clipInfo.data[indexClip]);
 
-                        // Only apply filtering when clipDuration is explicitly set AND > 0
-                        if (clipDuration && !isNaN(parseInt(clipDuration)) && parseInt(clipDuration) > 0) {
-                            let maxDurationSeconds = parseInt(clipDuration);
-                            
-                            filteredClips = filteredClips.filter((clip) => {
-                                // Only filter clips that have duration info and meet the criteria
-                                if (clip.duration !== undefined && typeof clip.duration === 'number') {
-                                    return clip.duration <= maxDurationSeconds;
-                                }
-                                return false;
-                            });
+                        // If clips exist
+                        if (clipInfo.data[indexClip] && clipInfo.data[indexClip].clip_url) {
 
-                            console.log(`After filtering: ${filteredClips.length} clips found under ${maxDurationSeconds}s out of ${clipInfo.data.length} total clips.`);
-                            
-                            // If no clips match duration, use all clips as fallback (any random clip)
-                            if (filteredClips.length === 0) {
-                                console.log('No clips matching duration filter. Using any clip as fallback.');
-                                filteredClips = [...clipInfo.data];
+                            console.log('Clips exist!');
+
+                            console.log('Clip URL: ' + clipInfo.data[indexClip].clip_url);
+
+                            const clip_url = clipInfo.data[indexClip].clip_url;
+                            let clip_poster = clipInfo.data[indexClip].thumbnail_url;
+
+                            if (videoSize > '') {
+                                clip_poster = clip_poster.replace("1280x720", videoSize);
                             }
-                        } else {
-                            // No filter applied - use all original clips regardless of duration
-                            console.log('No duration filter applied (clipDuration not set or = 0). Using any clip.');
-                            filteredClips = [...clipInfo.data];
-                        }
 
-                        // Select a random clip from the list
-                        const finalClipsList = filteredClips;
-                        
-                        if (finalClipsList.length > 0) {
-                            // Shuffle and pick random clip from the available clips
-                            const shuffledClips = [...finalClipsList];
-                            for (let i = shuffledClips.length - 1; i > 0; i--) {
-                                const j = Math.floor(Math.random() * (i + 1));
-                                [shuffledClips[i], shuffledClips[j]] = [shuffledClips[j], shuffledClips[i]];
-                            }
-                            selectedClipIndex = 0; // Will use shuffled array directly below
-                        } else {
-                            console.log('No valid clips found for ' + getChannel);
-                            cleanupAndNext();
-                            return;
-                        }
-
-                        const playClip = async function () {
-
-                            // Use selected clip from filtered list
-                            let currentClipsList = finalClipsList.length > 0 ? finalClipsList : clipInfo.data;
-                            
-                            if (currentClipsList[indexClip] && currentClipsList[indexClip].clip_url) {
-
-                                console.log('Clips exist!');
-
-                                console.log(currentClipsList[indexClip]);
-
-                                console.log('Clip URL: ' + currentClipsList[indexClip].clip_url);
-
-                                const clip_url = currentClipsList[indexClip].clip_url;
-                                let clip_poster = currentClipsList[indexClip].thumbnail_url;
-
-                                if (videoSize > '') {
-                                    clip_poster = clip_poster.replace("1280x720", videoSize);
-                                }
-
-                                // Text on top of clip
-                                if (showText === 'true') {
-                                    if (customTitle) {
-                                        let processedTitle = customTitle;
-                                        if (processedTitle.includes("{channel}")) {
-                                            processedTitle = processedTitle.replace(/{channel}/g, currentClipsList[indexClip].broadcaster_name);
-                                        }
-                                        if (processedTitle.includes("{url}")) {
-                                            processedTitle = processedTitle.replace(/{url}/g, "twitch.tv/" + currentClipsList[indexClip].broadcaster_name.toLowerCase());
-                                        }
-                                        titleText = "<div id='text-container' class='hide'><span class='title-text'>" + decodeURIComponent(processedTitle) + "</span></div>"
-                                    } else {
-                                        titleText = "<div id='text-container' class='hide'><span class='title-text'>Go check out " + currentClipsList[indexClip].broadcaster_name + "</span></div>"
+                            // Text on top of clip
+                            if (showText === 'true') {
+                                if (customTitle) {
+                                    let processedTitle = customTitle;
+                                    if (processedTitle.includes("{channel}")) {
+                                        processedTitle = processedTitle.replace(/{channel}/g, clipInfo.data[indexClip].broadcaster_name);
                                     }
-
+                                    if (processedTitle.includes("{url}")) {
+                                        processedTitle = processedTitle.replace(/{url}/g, "twitch.tv/" + clipInfo.data[indexClip].broadcaster_name.toLowerCase());
+                                    }
+                                    titleText = "<div id='text-container' class='hide'><span class='title-text'>" + decodeURIComponent(processedTitle) + "</span></div>"
                                 } else {
-                                    titleText = '';
-                                }
-
-                                $(titleText).appendTo("#container");
-                                if (showText === 'true' && parseInt(themeOption, 10) !== 3) {
-                                    const textContainer = document.getElementById("text-container");
-                                    if (positionText === 'bottom') {
-                                        if (themeOption === '1') {
-                                            textContainer.style.setProperty('top', '49vw', 'important');
-                                        } else {
-                                            textContainer.style.setProperty('top', '42vw', 'important');
-                                            textContainer.style.setProperty('left', '0', 'important');
-                                        }
-                                    } else if (positionText === 'middle') {
-                                        textContainer.style.setProperty('top', '22vw', 'important');
-                                        textContainer.style.setProperty('left', '0', 'important');
-                                    }
-                                }
-
-                                setTimeout(() => {
-                                    $("#text-container").removeClass("hide");
-                                    $("#details-container").removeClass("hide");
-                                    $("#profile-badge").removeClass("hide");
-                                }, 500);
-
-                                $("<video id='clip' class='video' width='100%' height='100%' autoplay poster='" + clip_poster + "'><source src='" + clip_url + "' type='video/mp4'></video>").appendTo("#container");
-                                const videoElement = document.getElementById("clip");
-
-                                if (videoSize > '') {
-                                    let dimensions = videoSize.split('x');
-                                    $(videoElement).css({
-                                        "width": dimensions[0] + "px",
-                                        "height": dimensions[1] + "px",
-                                        "object-fit": "fill"
-                                    });
-                                }
-
-                                // Create progress bar
-                                let progressBarContainer = document.createElement('div');
-                                progressBarContainer.id = 'progress-bar-container';
-                                $(progressBarContainer).appendTo('#container');
-                                $(progressBarContainer).css("display", "none");
-
-                                if (videoSize > '') {
-                                    let dimensions = videoSize.split('x');
-                                    $(progressBarContainer).css({
-                                        "width": dimensions[0] + "px"
-                                    });
-                                }
-
-                                let progressBar = document.createElement('div');
-                                progressBar.id = 'progress-bar';
-                                $(progressBar).appendTo(progressBarContainer);
-
-                                // Update progress bar
-                                function animateProgressBar() {
-                                    // Reset progress bar when called
-                                    $(progressBar).css("width", "0%");
-                                    $(progressBarContainer).css("display", "none");
-
-                                    if (videoElement.duration && progressBarOption !== 'false') {
-                                        $(progressBarContainer).css("display", "block");
-                                        let percentage = (videoElement.currentTime / videoElement.duration) * 100;
-                                        progressBar.style.width = percentage + '%';
-                                        // immediately set the progress bar width back to 0%
-                                        if (percentage >= 100) {
-                                            $(progressBar).css("width", "0%");
-                                            $(progressBarContainer).css("display", "none");
-                                        }
-                                    }
-                                    requestAnimationFrame(animateProgressBar);
-                                }
-                                requestAnimationFrame(animateProgressBar);
-
-                                if (showDetails === 'true') {
-                                    if (detailsText) {
-                                        let processedDetails = detailsText;
-
-                                        if (processedDetails.includes("{title}")) {
-                                            if (currentClipsList[indexClip].title) {
-                                                processedDetails = processedDetails.replace(/{title}/g, currentClipsList[indexClip].title);
-                                            } else {
-                                                processedDetails = processedDetails.replace(/{title}/g, "?");
-                                            }
-                                        }
-
-                                        if (processedDetails.includes("{game}")) {
-                                            if (currentClipsList[indexClip].game_id) {
-                                                const game = await game_title(currentClipsList[indexClip].game_id);
-                                                if (game && game.data && game.data[0]) {
-                                                    processedDetails = processedDetails.replace(/{game}/g, game.data[0]['name']);
-                                                } else {
-                                                    processedDetails = processedDetails.replace(/{game}/g, "?");
-                                                }
-                                            } else {
-                                                processedDetails = processedDetails.replace(/{game}/g, "?");
-                                            }
-                                        }
-
-                                        if (processedDetails.includes("{created_at}")) { processedDetails = processedDetails.replace(/{created_at}/g, moment(currentClipsList[indexClip].created_at).format("MMMM D, YYYY")); }
-                                        if (processedDetails.includes("{creator_name}")) { processedDetails = processedDetails.replace(/{creator_name}/g, currentClipsList[indexClip].creator_name); }
-                                        if (processedDetails.includes("{channel}")) { processedDetails = processedDetails.replace(/{channel}/g, currentClipsList[indexClip].broadcaster_name); }
-                                        if (processedDetails.includes("{url}")) { processedDetails = processedDetails.replace(/{url}/g, "twitch.tv/" + currentClipsList[indexClip].broadcaster_name.toLowerCase()); }
-
-                                        let dText = "";
-                                        const separateLines = processedDetails.split(/\r?\n|\r|\n/g);
-                                        separateLines.forEach(lineBreaks);
-
-                                        function lineBreaks(item, index) {
-                                            dText += "<div class='details-text item-" + index + "'>" + item + "</div>";
-                                        }
-
-                                        $("<div id='details-container'>" + dText + "</div>").appendTo('#container');
-                                        if (parseInt(themeOption, 10) !== 3) {
-                                            const detailsContainer = document.getElementById("details-container");
-                                            if (detailsTextPosition === 'top-right' || detailsTextPosition === 'bottom-right') {
-                                                detailsContainer.style.setProperty('--slide-offset', '2000px');
-                                            }
-
-                                            if (detailsTextPosition === 'top-left') {
-                                                detailsContainer.style.setProperty('top', '2vw', 'important');
-                                                detailsContainer.style.setProperty('left', '0vw', 'important');
-                                                detailsContainer.style.setProperty('right', 'auto', 'important');
-                                            } else if (detailsTextPosition === 'top-right') {
-                                                detailsContainer.style.setProperty('top', '2vw', 'important');
-                                                detailsContainer.style.setProperty('left', 'auto', 'important');
-                                                detailsContainer.style.setProperty(
-                                                    'right',
-                                                    parseInt(themeOption, 10) === 0 || parseInt(themeOption, 10) === 2 ? '0vw' : '1vw',
-                                                    'important'
-                                                );
-                                            } else if (detailsTextPosition === 'bottom-right') {
-                                                detailsContainer.style.setProperty('top', 'auto', 'important');
-                                                detailsContainer.style.setProperty('bottom', '5vw', 'important');
-                                                detailsContainer.style.setProperty('left', 'auto', 'important');
-                                                detailsContainer.style.setProperty(
-                                                    'right',
-                                                    parseInt(themeOption, 10) === 0 || parseInt(themeOption, 10) === 2 ? '0vw' : '1vw',
-                                                    'important'
-                                                );
-                                            }
-                                        }
-
-                                    } else {
-                                        clipDetailsText = "<div id='details-container' class='hide'><span class='details-text'>Go check out " + currentClipsList[indexClip].broadcaster_name + "</span></div>"
-                                    }
-
-                                } else {
-                                    clipDetailsText = '';
-                                }
-
-                                videoElement.onended = function (e) {
-                                    cleanupAndNext();
-                                };
-
-                                if (watch === false) {
-                                    sessionStorage.setItem('twitchSOClipUrl', clip_url);
-                                    sessionStorage.setItem('twitchSOClipPoster', clip_poster);
-                                    sessionStorage.setItem('twitchSOChannel', getChannel);
+                                    titleText = "<div id='text-container' class='hide'><span class='title-text'>Go check out " + clipInfo.data[indexClip].broadcaster_name + "</span></div>"
                                 }
 
                             } else {
+                                titleText = '';
+                            }
 
-                                console.log('no clips found!');
+                            $(titleText).appendTo("#container");
+                            if (showText === 'true' && parseInt(themeOption, 10) !== 3) {
+                                const textContainer = document.getElementById("text-container");
+                                if (positionText === 'bottom') {
+                                    if (themeOption === '1') {
+                                        textContainer.style.setProperty('top', '49vw', 'important');
+                                    } else {
+                                        textContainer.style.setProperty('top', '42vw', 'important');
+                                        textContainer.style.setProperty('left', '0', 'important');
+                                    }
+                                } else if (positionText === 'middle') {
+                                    textContainer.style.setProperty('top', '22vw', 'important');
+                                    textContainer.style.setProperty('left', '0', 'important');
+                                }
+                            }
 
-                                // Show profile image if no clips exist
-                                if (showImage === 'true' && indexClip === 0) {
+                            setTimeout(() => {
+                                $("#text-container").removeClass("hide");
+                                $("#details-container").removeClass("hide");
+                                $("#profile-badge").removeClass("hide");
+                            }, 500);
 
-                                    const userInfo = await getInfo(getChannel);
-                                    if (userInfo && userInfo.data && userInfo.data.length > 0) {
-                                        let userImage = userInfo.data[0]['profile_image_url'];
+                            $("<video id='clip' class='video' width='100%' height='100%' autoplay poster='" + clip_poster + "'><source src='" + clip_url + "' type='video/mp4'></video>").appendTo("#container");
+                            const videoElement = document.getElementById("clip");
 
-                                        if (showText === 'true') {
-                                            titleText = "<div id='text-container'><span class='title-text'>Go check out " + userInfo.data[0]['display_name'] + "</span></div>"
+                            if (videoSize > '') {
+                                let dimensions = videoSize.split('x');
+                                $(videoElement).css({
+                                    "width": dimensions[0] + "px",
+                                    "height": dimensions[1] + "px",
+                                    "object-fit": "fill"
+                                });
+                            }
+
+                            // Create progress bar
+                            let progressBarContainer = document.createElement('div');
+                            progressBarContainer.id = 'progress-bar-container';
+                            $(progressBarContainer).appendTo('#container');
+                            $(progressBarContainer).css("display", "none");
+
+                            if (videoSize > '') {
+                                let dimensions = videoSize.split('x');
+                                $(progressBarContainer).css({
+                                    "width": dimensions[0] + "px"
+                                });
+                            }
+
+                            let progressBar = document.createElement('div');
+                            progressBar.id = 'progress-bar';
+                            $(progressBar).appendTo(progressBarContainer);
+
+                            // Update progress bar
+                            function animateProgressBar() {
+                                // Reset progress bar when called
+                                $(progressBar).css("width", "0%");
+                                $(progressBarContainer).css("display", "none");
+
+                                if (videoElement.duration && progressBarOption !== 'false') {
+                                    $(progressBarContainer).css("display", "block");
+                                    let percentage = (videoElement.currentTime / videoElement.duration) * 100;
+                                    progressBar.style.width = percentage + '%';
+                                    // immediately set the progress bar width back to 0%
+                                    if (percentage >= 100) {
+                                        $(progressBar).css("width", "0%");
+                                        $(progressBarContainer).css("display", "none");
+                                    }
+                                }
+                                requestAnimationFrame(animateProgressBar);
+                            }
+
+                            requestAnimationFrame(animateProgressBar);
+
+                            if (showDetails === 'true') {
+                                if (detailsText) {
+                                    let processedDetails = detailsText;
+
+                                    if (processedDetails.includes("{title}")) {
+                                        if (clipInfo.data[indexClip].title) {
+                                            processedDetails = processedDetails.replace(/{title}/g, clipInfo.data[indexClip].title);
                                         } else {
-                                            titleText = '';
+                                            processedDetails = processedDetails.replace(/{title}/g, "?");
+                                        }
+                                    }
+
+                                    if (processedDetails.includes("{game}")) {
+                                        if (clipInfo.data[indexClip].game_id) {
+                                            const game = await game_title(clipInfo.data[indexClip].game_id);
+                                            if (game && game.data && game.data[0]) {
+                                                processedDetails = processedDetails.replace(/{game}/g, game.data[0]['name']);
+                                            } else {
+                                                processedDetails = processedDetails.replace(/{game}/g, "?");
+                                            }
+                                        } else {
+                                            processedDetails = processedDetails.replace(/{game}/g, "?");
+                                        }
+                                    }
+
+                                    if (processedDetails.includes("{created_at}")) { processedDetails = processedDetails.replace(/{created_at}/g, moment(clipInfo.data[indexClip].created_at).format("MMMM D, YYYY")); }
+                                    if (processedDetails.includes("{creator_name}")) { processedDetails = processedDetails.replace(/{creator_name}/g, clipInfo.data[indexClip].creator_name); }
+                                    if (processedDetails.includes("{channel}")) { processedDetails = processedDetails.replace(/{channel}/g, clipInfo.data[indexClip].broadcaster_name); }
+                                    if (processedDetails.includes("{url}")) { processedDetails = processedDetails.replace(/{url}/g, "twitch.tv/" + clipInfo.data[indexClip].broadcaster_name.toLowerCase()); }
+
+                                    let dText = "";
+                                    const separateLines = processedDetails.split(/\r?\n|\r|\n/g);
+                                    separateLines.forEach(lineBreaks);
+
+                                    function lineBreaks(item, index) {
+                                        dText += "<div class='details-text item-" + index + "'>" + item + "</div>";
+                                    }
+
+                                    $("<div id='details-container'>" + dText + "</div>").appendTo('#container');
+                                    if (parseInt(themeOption, 10) !== 3) {
+                                        const detailsContainer = document.getElementById("details-container");
+                                        if (detailsTextPosition === 'top-right' || detailsTextPosition === 'bottom-right') {
+                                            detailsContainer.style.setProperty('--slide-offset', '2000px');
                                         }
 
-                                        $(titleText + "<img id='profile' class='fade img-fluid' src='" + userImage + "'>").appendTo("#container");
-
-                                    } else {
-                                        cleanupAndNext();
+                                        if (detailsTextPosition === 'top-left') {
+                                            detailsContainer.style.setProperty('top', '2vw', 'important');
+                                            detailsContainer.style.setProperty('left', '0vw', 'important');
+                                            detailsContainer.style.setProperty('right', 'auto', 'important');
+                                        } else if (detailsTextPosition === 'top-right') {
+                                            detailsContainer.style.setProperty('top', '2vw', 'important');
+                                            detailsContainer.style.setProperty('left', 'auto', 'important');
+                                            detailsContainer.style.setProperty(
+                                                'right',
+                                                parseInt(themeOption, 10) === 0 || parseInt(themeOption, 10) === 2 ? '0vw' : '1vw',
+                                                'important'
+                                            );
+                                        } else if (detailsTextPosition === 'bottom-right') {
+                                            detailsContainer.style.setProperty('top', 'auto', 'important');
+                                            detailsContainer.style.setProperty('bottom', '5vw', 'important');
+                                            detailsContainer.style.setProperty('left', 'auto', 'important');
+                                            detailsContainer.style.setProperty(
+                                                'right',
+                                                parseInt(themeOption, 10) === 0 || parseInt(themeOption, 10) === 2 ? '0vw' : '1vw',
+                                                'important'
+                                            );
+                                        }
                                     }
 
                                 } else {
+                                    clipDetailsText = "<div id='details-container' class='hide'><span class='details-text'>Go check out " + clipInfo.data[indexClip].broadcaster_name + "</span></div>"
+                                }
+
+                            } else {
+                                clipDetailsText = '';
+                            }
+
+                            videoElement.onended = function (e) {
+                                cleanupAndNext();
+                            };
+
+                            if (watch === false) {
+                                sessionStorage.setItem('twitchSOClipUrl', clip_url);
+                                sessionStorage.setItem('twitchSOClipPoster', clip_poster);
+                                sessionStorage.setItem('twitchSOChannel', getChannel);
+                            }
+
+                        } else {
+
+                            console.log('no clips found!');
+
+                            // Show profile image if no clips exist
+                            if (showImage === 'true' && indexClip === 0) {
+
+                                const userInfo = await getInfo(getChannel);
+                                if (userInfo && userInfo.data && userInfo.data.length > 0) {
+                                    let userImage = userInfo.data[0]['profile_image_url'];
+
+                                    if (showText === 'true') {
+                                        titleText = "<div id='text-container'><span class='title-text'>Go check out " + userInfo.data[0]['display_name'] + "</span></div>"
+                                    } else {
+                                        titleText = '';
+                                    }
+
+                                    $(titleText + "<img id='profile' class='fade img-fluid' src='" + userImage + "'>").appendTo("#container");
+
+                                    let timer = 0;
+                                    let startTimer = setInterval(function () {
+                                        timer++;
+                                        console.log(timer);
+
+                                        if (timer >= 5) {
+                                            clearInterval(startTimer);
+                                            cleanupAndNext();
+                                        }
+
+                                    }, 1000);
+                                } else {
                                     cleanupAndNext();
                                 }
+
+                            } else {
+                                cleanupAndNext();
                             }
                         }
+                    }
 
-                        playClip();
+                    playClip();
+
                 } else if (showImage === 'true') {
                     // Fallback to image if clips are disabled
                     const userInfo = await getInfo(getChannel);
@@ -1056,6 +1048,17 @@ $(document).ready(async function () {
 
                         $(titleText + "<img id='profile' class='fade img-fluid' src='" + userImage + "'>").appendTo("#container");
 
+                        let timer = 0;
+                        let startTimer = setInterval(function () {
+                            timer++;
+                            console.log(timer);
+
+                            if (timer >= 5) {
+                                clearInterval(startTimer);
+                                cleanupAndNext();
+                            }
+
+                        }, 1000);
                 } else {
                     cleanupAndNext();
                 }
